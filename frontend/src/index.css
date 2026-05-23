@@ -1,0 +1,483 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
+
+/* ─── Shared semantic tokens (charts / badges still use theme.ts) ─── */
+:root {
+  --le-nse: #1e88e5;
+  --le-nfo: #fb8c00;
+  --le-bse: #43a047;
+  --le-bfo: #8e24aa;
+}
+
+/* ═══ Pulse — indigo depth + coral flare ═══ */
+html[data-theme="pulse"] {
+  --le-primary: #6366f1;
+  --le-accent: #f97316;
+  --le-accent-2: #22d3ee;
+  --le-bg: #f4f4ff;
+  --le-mesh:
+    radial-gradient(
+      ellipse 120% 80% at 10% -20%,
+      rgba(99, 102, 241, 0.22),
+      transparent 52%
+    ),
+    radial-gradient(
+      ellipse 90% 60% at 100% 0%,
+      rgba(249, 115, 22, 0.16),
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse 70% 50% at 50% 110%,
+      rgba(34, 211, 238, 0.12),
+      transparent 45%
+    );
+  --le-text: #0c1222;
+  --le-muted: #5c6578;
+  --le-card: rgba(255, 255, 255, 0.82);
+  --le-card-solid: #ffffff;
+  --le-border: rgba(99, 102, 241, 0.14);
+  --le-border-strong: rgba(99, 102, 241, 0.28);
+  --le-sidebar-bg: linear-gradient(
+    168deg,
+    #1c1450 0%,
+    #3730a3 42%,
+    #0b1224 100%
+  );
+  --le-sidebar-glow: rgba(129, 140, 248, 0.45);
+  --le-sidebar-text: #f1f5f9;
+  --le-sidebar-muted: rgba(226, 232, 240, 0.65);
+  --le-nav-active: linear-gradient(
+    90deg,
+    rgba(249, 115, 22, 0.35) 0%,
+    rgba(99, 102, 241, 0.25) 100%
+  );
+  --le-nav-active-border: #fb923c;
+  --le-header-bg: rgba(255, 255, 255, 0.72);
+  --le-header-border: rgba(99, 102, 241, 0.12);
+  --le-glass-shadow:
+    0 8px 32px -8px rgba(30, 27, 75, 0.25),
+    0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+  --le-btn-primary-shadow: 0 4px 20px -4px rgba(99, 102, 241, 0.55);
+}
+
+/* ═══ Aurora — teal × violet biosphere ═══ */
+html[data-theme="aurora"] {
+  --le-primary: #14b8a6;
+  --le-accent: #a78bfa;
+  --le-accent-2: #fbbf24;
+  --le-bg: #f0fdfa;
+  --le-mesh:
+    radial-gradient(
+      ellipse 100% 70% at 0% 0%,
+      rgba(20, 184, 166, 0.2),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse 80% 60% at 100% 10%,
+      rgba(167, 139, 250, 0.18),
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse 60% 50% at 80% 100%,
+      rgba(251, 191, 36, 0.12),
+      transparent 50%
+    );
+  --le-text: #0c1f1c;
+  --le-muted: #4a6670;
+  --le-card: rgba(255, 255, 255, 0.88);
+  --le-card-solid: #ffffff;
+  --le-border: rgba(20, 184, 166, 0.18);
+  --le-border-strong: rgba(167, 139, 250, 0.25);
+  --le-sidebar-bg: linear-gradient(
+    175deg,
+    #042f2e 0%,
+    #115e59 38%,
+    #2e1065 100%
+  );
+  --le-sidebar-glow: rgba(45, 212, 191, 0.35);
+  --le-sidebar-text: #ecfdf5;
+  --le-sidebar-muted: rgba(204, 251, 241, 0.62);
+  --le-nav-active: linear-gradient(
+    90deg,
+    rgba(167, 139, 250, 0.35) 0%,
+    rgba(20, 184, 166, 0.28) 100%
+  );
+  --le-nav-active-border: #5eead4;
+  --le-header-bg: rgba(240, 253, 250, 0.78);
+  --le-header-border: rgba(20, 184, 166, 0.15);
+  --le-glass-shadow:
+    0 10px 40px -10px rgba(4, 47, 46, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+  --le-btn-primary-shadow: 0 4px 22px -4px rgba(20, 184, 166, 0.5);
+}
+
+/* ═══ Midnight Ops — SOC neon ═══ */
+html[data-theme="midnight"] {
+  --le-primary: #22d3ee;
+  --le-accent: #f472b6;
+  --le-accent-2: #a3e635;
+  --le-bg: #070a10;
+  --le-mesh:
+    radial-gradient(
+      ellipse 90% 60% at 20% -10%,
+      rgba(34, 211, 238, 0.12),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse 70% 50% at 100% 30%,
+      rgba(244, 114, 182, 0.1),
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse 50% 40% at 50% 100%,
+      rgba(163, 230, 53, 0.06),
+      transparent 45%
+    );
+  --le-text: #e8edf5;
+  --le-muted: #94a3b8;
+  --le-card: rgba(20, 26, 40, 0.85);
+  --le-card-solid: #141a28;
+  --le-border: rgba(34, 211, 238, 0.15);
+  --le-border-strong: rgba(244, 114, 182, 0.22);
+  --le-sidebar-bg: linear-gradient(
+    180deg,
+    #020617 0%,
+    #0f172a 55%,
+    #020617 100%
+  );
+  --le-sidebar-glow: rgba(34, 211, 238, 0.25);
+  --le-sidebar-text: #f8fafc;
+  --le-sidebar-muted: rgba(148, 163, 184, 0.85);
+  --le-nav-active: linear-gradient(
+    90deg,
+    rgba(34, 211, 238, 0.22) 0%,
+    rgba(244, 114, 182, 0.15) 100%
+  );
+  --le-nav-active-border: #22d3ee;
+  --le-header-bg: rgba(7, 10, 16, 0.85);
+  --le-header-border: rgba(34, 211, 238, 0.12);
+  --le-glass-shadow:
+    0 12px 48px -12px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(34, 211, 238, 0.08) inset;
+  --le-btn-primary-shadow: 0 4px 24px -4px rgba(34, 211, 238, 0.35);
+}
+
+/* ═══ Executive — Dark SOC / Command Surface ═══ */
+html[data-theme="executive"] {
+  --le-primary: #10b981;
+  --le-accent: #3b82f6;
+  --le-accent-2: #8b5cf6;
+  --le-bg: #0c0a09;
+  --le-mesh:
+    radial-gradient(
+      ellipse 80% 50% at 100% 0%,
+      rgba(16, 185, 129, 0.08),
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse 60% 40% at 0% 100%,
+      rgba(59, 130, 246, 0.05),
+      transparent 50%
+    );
+  --le-text: #f8fafc;
+  --le-muted: #a8a29e;
+  --le-card: rgba(28, 25, 23, 0.75);
+  --le-card-solid: #1c1917;
+  --le-border: rgba(255, 255, 255, 0.08);
+  --le-border-strong: rgba(255, 255, 255, 0.12);
+  --le-sidebar-bg: #0c0a09;
+  --le-sidebar-glow: rgba(16, 185, 129, 0.2);
+  --le-sidebar-text: #f8fafc;
+  --le-sidebar-muted: #a8a29e;
+  --le-nav-active: rgba(255, 255, 255, 0.05);
+  --le-nav-active-border: #10b981;
+  --le-header-bg: rgba(12, 10, 9, 0.85);
+  --le-header-border: rgba(255, 255, 255, 0.08);
+  --le-glass-shadow:
+    0 4px 24px -8px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  --le-btn-primary-shadow: 0 0 20px -5px rgba(16, 185, 129, 0.4);
+}
+
+/* ═══ LinkedEye APM — High-Clarity Light Mode ═══ */
+html[data-theme="linkedeye"] {
+  --le-primary: #2dd4bf; /* Teal */
+  --le-accent: #3b82f6; /* Blue */
+  --le-accent-2: #8b5cf6; /* Purple */
+  --le-bg: #f5f6f8;
+  --le-mesh:
+    radial-gradient(
+      circle at 100% 0%,
+      rgba(45, 212, 191, 0.08),
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 0% 100%,
+      rgba(59, 130, 246, 0.05),
+      transparent 40%
+    );
+  --le-text: #1a1f2e;
+  --le-muted: #64748b;
+  --le-card: #ffffff;
+  --le-card-solid: #ffffff;
+  --le-border: #e2e8f0;
+  --le-border-strong: #cbd5e1;
+  --le-sidebar-bg: #1e293b;
+  --le-sidebar-glow: rgba(45, 212, 191, 0.3);
+  --le-sidebar-text: #f8fafc;
+  --le-sidebar-muted: rgba(248, 250, 252, 0.65);
+  --le-nav-active: rgba(45, 212, 191, 0.15);
+  --le-nav-active-border: #2dd4bf;
+  --le-header-bg: rgba(255, 255, 255, 0.85);
+  --le-header-border: #e2e8f0;
+  --le-glass-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --le-btn-primary-shadow: 0 4px 12px -2px rgba(45, 212, 191, 0.3);
+}
+
+/* ═══ Neon Cyber — High contrast ═══ */
+html[data-theme="neoncyber"] {
+  --le-primary: #f0abfc;
+  --le-accent: #0ea5e9;
+  --le-accent-2: #14b8a6;
+  --le-bg: #09090b;
+  --le-mesh:
+    radial-gradient(
+      ellipse 80% 50% at 50% -20%,
+      rgba(240, 171, 252, 0.15),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse 60% 60% at 100% 80%,
+      rgba(14, 165, 233, 0.1),
+      transparent 50%
+    );
+  --le-text: #fafafa;
+  --le-muted: #a1a1aa;
+  --le-card: rgba(24, 24, 27, 0.7);
+  --le-card-solid: #18181b;
+  --le-border: rgba(240, 171, 252, 0.2);
+  --le-border-strong: rgba(14, 165, 233, 0.3);
+  --le-sidebar-bg: #09090b;
+  --le-sidebar-glow: rgba(240, 171, 252, 0.25);
+  --le-sidebar-text: #fafafa;
+  --le-sidebar-muted: #a1a1aa;
+  --le-nav-active: linear-gradient(
+    90deg,
+    rgba(240, 171, 252, 0.15) 0%,
+    rgba(14, 165, 233, 0.1) 100%
+  );
+  --le-nav-active-border: #f0abfc;
+  --le-header-bg: rgba(9, 9, 11, 0.85);
+  --le-header-border: rgba(240, 171, 252, 0.15);
+  --le-glass-shadow:
+    0 8px 32px -8px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(240, 171, 252, 0.1) inset;
+  --le-btn-primary-shadow: 0 4px 20px -4px rgba(240, 171, 252, 0.4);
+}
+
+/* ═══ FortiPAM Legacy — High-Density Enterprise ═══ */
+html[data-theme="fortipam"] {
+  --le-primary: #354a5f;
+  --le-accent: #1e88e5;
+  --le-accent-2: #43a047;
+  --le-bg: #f2f4f7;
+  --le-mesh: none;
+  --le-text: #222222;
+  --le-muted: #666666;
+  --le-card: #ffffff;
+  --le-card-solid: #ffffff;
+  --le-border: #d0d0d0;
+  --le-border-strong: #aaaaaa;
+  --le-sidebar-bg: #ffffff;
+  --le-sidebar-glow: transparent;
+  --le-sidebar-text: #333333;
+  --le-sidebar-muted: #777777;
+  --le-nav-active: rgba(53, 74, 95, 0.1);
+  --le-nav-active-border: #354a5f;
+  --le-header-bg: #354a5f;
+  --le-header-border: #293b4d;
+  --le-glass-shadow: none;
+  --le-btn-primary-shadow: none;
+}
+html[data-theme="fortipam"] header {
+  --le-text: #ffffff;
+  --le-muted: #bbbbbb;
+}
+html[data-theme="fortipam"] body {
+  font-family: Arial, Helvetica, "Segoe UI", sans-serif;
+  font-size: 13px;
+}
+html[data-theme="fortipam"] * {
+  border-radius: 2px !important;
+}
+
+/* ═══ Obsidian — Ultra Premium Dark Glass (Default) ═══ */
+html[data-theme="obsidian"],
+html:not([data-theme]) {
+  --le-primary: #8b5cf6;
+  --le-accent: #3b82f6;
+  --le-accent-2: #10b981;
+  --le-bg: #030303;
+  --le-mesh: 
+    radial-gradient(circle at 10% -10%, rgba(139, 92, 246, 0.15), transparent 45%),
+    radial-gradient(circle at 90% 20%, rgba(59, 130, 246, 0.15), transparent 45%),
+    radial-gradient(circle at 50% 110%, rgba(16, 185, 129, 0.1), transparent 50%);
+  --le-text: #ffffff;
+  --le-muted: #a1a1aa;
+  --le-card: rgba(18, 18, 22, 0.45);
+  --le-card-solid: #0d0d12;
+  --le-border: rgba(255, 255, 255, 0.08);
+  --le-border-strong: rgba(255, 255, 255, 0.15);
+  --le-sidebar-bg: rgba(3, 3, 3, 0.65);
+  --le-sidebar-glow: rgba(139, 92, 246, 0.25);
+  --le-sidebar-text: #ffffff;
+  --le-sidebar-muted: #71717a;
+  --le-nav-active: linear-gradient(90deg, rgba(139, 92, 246, 0.15) 0%, transparent 100%);
+  --le-nav-active-border: #8b5cf6;
+  --le-header-bg: rgba(3, 3, 3, 0.55);
+  --le-header-border: rgba(255, 255, 255, 0.08);
+  --le-glass-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+  --le-btn-primary-shadow: 0 8px 30px -6px rgba(139, 92, 246, 0.6);
+}
+
+/* ═══ Argus — Clean Corporate ═══ */
+html[data-theme="argus"] {
+  --le-primary: #1a6ef7;
+  --le-accent: #7c3aed;
+  --le-accent-2: #0891b2;
+  --le-bg: #f0f4f8;
+  --le-mesh: none;
+  --le-text: #0f172a;
+  --le-muted: #64748b;
+  --le-card: #ffffff;
+  --le-card-solid: #ffffff;
+  --le-border: #e2e8f0;
+  --le-border-strong: #cbd5e1;
+  --le-sidebar-bg: #0c1a3a;
+  --le-sidebar-glow: rgba(26, 110, 247, 0.2);
+  --le-sidebar-text: #ffffff;
+  --le-sidebar-muted: #94a3b8;
+  --le-nav-active: rgba(26, 110, 247, 0.15);
+  --le-nav-active-border: #1a6ef7;
+  --le-header-bg: rgba(240, 244, 248, 0.85);
+  --le-header-border: #e2e8f0;
+  --le-glass-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
+  --le-btn-primary-shadow: 0 4px 12px -2px rgba(26, 110, 247, 0.3);
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  font-family:
+    "Outfit",
+    "DM Sans",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--le-text);
+  background-color: var(--le-bg);
+  background-image: var(--le-mesh);
+  background-attachment: fixed;
+}
+
+#root {
+  min-height: 100svh;
+}
+
+/* Ambient grid — subtle innovation layer */
+.le-grid-overlay {
+  background-image:
+    linear-gradient(rgba(99, 102, 241, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 102, 241, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(
+    ellipse 70% 60% at 50% 40%,
+    black 20%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+html[data-theme="aurora"] .le-grid-overlay {
+  background-image:
+    linear-gradient(rgba(20, 184, 166, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(167, 139, 250, 0.05) 1px, transparent 1px);
+}
+
+html[data-theme="midnight"] .le-grid-overlay {
+  background-image:
+    linear-gradient(rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(244, 114, 182, 0.05) 1px, transparent 1px);
+}
+
+html[data-theme="executive"] .le-grid-overlay {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(
+    ellipse 80% 70% at 50% 50%,
+    black 30%,
+    transparent 100%
+  );
+}
+
+html[data-theme="linkedeye"] .le-grid-overlay {
+  background-image:
+    linear-gradient(rgba(45, 212, 191, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(
+    ellipse 90% 80% at 50% 40%,
+    black 40%,
+    transparent 100%
+  );
+}
+
+html[data-theme="neoncyber"] .le-grid-overlay {
+  background-image:
+    linear-gradient(rgba(240, 171, 252, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(14, 165, 233, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Form controls — readable in light + midnight */
+.le-input,
+.le-select {
+  width: 100%;
+  border-radius: 0.625rem;
+  border: 1px solid var(--le-border-strong);
+  background: var(--le-card-solid);
+  color: var(--le-text);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.le-input::placeholder {
+  color: var(--le-muted);
+  opacity: 0.75;
+}
+
+.le-input:focus,
+.le-select:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--le-primary) 55%, var(--le-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--le-primary) 22%, transparent);
+}
+
+.le-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--le-muted);
+  margin-bottom: 0.35rem;
+}

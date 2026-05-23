@@ -1,0 +1,109 @@
+global:
+  resolve_timeout: 5m
+  slack_api_url: 'https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK'
+
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'
+
+route:
+  group_by: ['alertname', 'module', 'severity']
+  group_wait:      30s
+  group_interval:  5m
+  repeat_interval: 4h
+  receiver: slack-general
+
+  routes:
+    # P1 — PagerDuty + Slack #trading-alerts
+    - match:
+        severity: P1
+      receiver: pagerduty-p1
+      continue: true
+
+    - match:
+        severity: P1
+      receiver: slack-p1
+
+    # P2 — Slack #trading-alerts
+    - match:
+        severity: P2
+      receiver: slack-p2
+
+    # FIX/OMS — also notify on-call engineer directly
+    - match_re:
+        module: FIX|OMS|LAMA
+      receiver: slack-trading
+
+    # Infrastructure alerts
+    - match:
+        module: Infra
+      receiver: slack-infra
+
+    # Security
+    - match:
+        module: Security
+      receiver: slack-security
+
+receivers:
+  - name: pagerduty-p1
+    pagerduty_configs:
+      - service_key: 'YOUR_PAGERDUTY_SERVICE_KEY'
+        severity: 'critical'
+        description: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+        details:
+          module:    '{{ .GroupLabels.module }}'
+          severity:  '{{ .GroupLabels.severity }}'
+          alertname: '{{ .GroupLabels.alertname }}'
+
+  - name: slack-p1
+    slack_configs:
+      - channel: '#trading-incidents-p1'
+        color: '#dc2626'
+        title: '🔴 P1 ALERT — {{ .GroupLabels.module }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ if .Annotations.runbook }} | <{{ .Annotations.runbook }}|Runbook>{{ end }}{{ end }}'
+        send_resolved: true
+
+  - name: slack-p2
+    slack_configs:
+      - channel: '#trading-alerts'
+        color: '#d97706'
+        title: '🟡 P2 ALERT — {{ .GroupLabels.module }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+        send_resolved: true
+
+  - name: slack-trading
+    slack_configs:
+      - channel: '#finspot-trading-ops'
+        color: '#1a6ef7'
+        title: '⚡ Trading Alert — {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+        send_resolved: true
+
+  - name: slack-infra
+    slack_configs:
+      - channel: '#finspot-infra'
+        color: '#7c3aed'
+        title: '🖥 Infra Alert — {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+        send_resolved: true
+
+  - name: slack-security
+    slack_configs:
+      - channel: '#finspot-security'
+        color: '#dc2626'
+        title: '🔐 Security Alert — {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+        send_resolved: true
+
+  - name: slack-general
+    slack_configs:
+      - channel: '#finspot-argus'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+        send_resolved: true
+
+inhibit_rules:
+  # If P1 fires, suppress P2/P3 for same module
+  - source_match:
+      severity: P1
+    target_match_re:
+      severity: P[23]
+    equal: ['module']

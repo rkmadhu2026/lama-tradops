@@ -1,0 +1,25 @@
+apiVersion: v2
+name: argustradops
+description: ArgusTradOps — Trading Infrastructure Observability Platform
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - trading
+  - observability
+  - fintech
+  - NSE
+  - monitoring
+home: https://github.com/finspot/argustradops
+maintainers:
+  - name: Arugs
+    email: arugs@finspot.in
+dependencies:
+  - name: redis
+    version: "20.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: redis.enabled
+  - name: postgresql
+    version: "16.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: postgresql.enabled

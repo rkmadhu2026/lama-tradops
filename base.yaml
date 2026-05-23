@@ -1,0 +1,171 @@
+---
+# ── Namespace ─────────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: finspot
+  labels:
+    kubernetes.io/metadata.name: finspot
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+
+---
+# ── Secret Template (populate before apply) ────────────────────────────────────
+# Usage:
+#   kubectl create secret generic argustradops-secrets \
+#     --namespace finspot \
+#     --from-literal=redis-url="redis://:yourpassword@redis.finspot.svc.cluster.local:6379" \
+#     --from-literal=redis-password="yourpassword" \
+#     --from-literal=postgres-password="yourpassword" \
+#     --from-literal=postgres-admin-password="youradminpassword" \
+#     --from-literal=st2-token="yourst2token" \
+#     --from-literal=awx-token="yourawxtoken"
+#
+# DO NOT commit actual secret values to Git.
+# Use Sealed Secrets or external-secrets-operator for GitOps.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argustradops-secrets
+  namespace: finspot
+  annotations:
+    # Remove this annotation if using Sealed Secrets
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  redis-url:              "redis://:CHANGE_ME@argustradops-redis-master.finspot.svc.cluster.local:6379"
+  redis-password:         "CHANGE_ME"
+  postgres-password:      "CHANGE_ME"
+  postgres-admin-password:"CHANGE_ME"
+  st2-token:              "CHANGE_ME"
+  awx-token:              "CHANGE_ME"
+
+---
+# ── OTel Collector DaemonSet ─────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: otel-collector
+  namespace: finspot
+  labels:
+    app: otel-collector
+spec:
+  selector:
+    matchLabels:
+      app: otel-collector
+  template:
+    metadata:
+      labels:
+        app: otel-collector
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8888"
+    spec:
+      serviceAccountName: otel-collector
+      hostNetwork: false
+      containers:
+        - name: otel-collector
+          image: otel/opentelemetry-collector-contrib:0.115.1
+          args: ["--config=/conf/otel-collector.yaml"]
+          ports:
+            - name: otlp-grpc
+              containerPort: 4317
+            - name: otlp-http
+              containerPort: 4318
+            - name: health
+              containerPort: 13133
+            - name: metrics
+              containerPort: 8888
+          resources:
+            requests:
+              cpu: 100m
+              memory: 200Mi
+            limits:
+              cpu: 500m
+              memory: 500Mi
+          livenessProbe:
+            httpGet:
+              path: /
+              port: health
+            initialDelaySeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: health
+            initialDelaySeconds: 5
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+            - name: varlog
+              mountPath: /var/log
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: otel-collector-config
+        - name: varlog
+          hostPath:
+            path: /var/log
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: otel-collector
+  namespace: finspot
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: otel-collector
+rules:
+  - apiGroups: [""]
+    resources: ["pods","nodes","namespaces","events","endpoints","services"]
+    verbs: ["get","list","watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments","replicasets","statefulsets","daemonsets"]
+    verbs: ["get","list","watch"]
+  - nonResourceURLs: ["/metrics"]
+    verbs: ["get"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: otel-collector
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: otel-collector
+subjects:
+  - kind: ServiceAccount
+    name: otel-collector
+    namespace: finspot
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+  namespace: finspot
+  labels:
+    app: otel-collector
+spec:
+  selector:
+    app: otel-collector
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+    - name: metrics
+      port: 8888
+      targetPort: 8888

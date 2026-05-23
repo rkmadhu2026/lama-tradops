@@ -1,0 +1,30 @@
+# OS/editor noise
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.claude/settings.local.json
+.superpowers/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Node/Vite outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Packaged deployment artifacts
+*.tar.gz
+*.tgz
+
+# Generated check output
+frontend/lint_full_output.txt
+frontend/lint_results.txt

@@ -1,0 +1,171 @@
+# ── ArgusTradOps OpenTelemetry Collector ──────────────────────────────────────
+# Deploy as: otelcol-contrib --config otel-collector.yaml
+# K8s:  kubectl apply -f k8s/otel-collector.yaml
+
+receivers:
+  # Receive traces from FastAPI (opentelemetry-sdk)
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  # Scrape Prometheus metrics (pull mode — bridge for services not OTel-native)
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: 'otel-oms'
+          static_configs:
+            - targets: ['oms-engine.finspot.svc.cluster.local:8080']
+        - job_name: 'otel-fix'
+          static_configs:
+            - targets: ['fix-router.finspot.svc.cluster.local:9400']
+
+  # Kubernetes events → traces
+  k8s_events:
+    namespaces: [finspot, monitoring]
+
+  # Host metrics (CPU, mem, disk, net)
+  hostmetrics:
+    collection_interval: 15s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization:
+            enabled: true
+      memory:
+      disk:
+      network:
+      filesystem:
+        include_mount_points:
+          match_type: strict
+          mount_points: ["/"]
+
+processors:
+  # Add K8s metadata to all telemetry
+  k8sattributes:
+    auth_type: serviceAccount
+    passthrough: false
+    extract:
+      metadata:
+        - k8s.namespace.name
+        - k8s.pod.name
+        - k8s.pod.uid
+        - k8s.deployment.name
+        - k8s.node.name
+      labels:
+        - tag_name: app
+          key: app.kubernetes.io/name
+          from: pod
+        - tag_name: component
+          key: app.kubernetes.io/component
+          from: pod
+      annotations:
+        - tag_name: version
+          key: app.kubernetes.io/version
+          from: pod
+
+  # Batch for efficiency
+  batch:
+    timeout: 5s
+    send_batch_size: 1024
+    send_batch_max_size: 2048
+
+  # Drop high-cardinality noisy spans
+  filter/drop_health:
+    traces:
+      span:
+        - 'name == "GET /health"'
+        - 'name == "GET /metrics"'
+
+  # Add environment resource attributes
+  resource:
+    attributes:
+      - key: deployment.environment
+        value: production
+        action: upsert
+      - key: service.namespace
+        value: finspot
+        action: upsert
+
+  # Memory limiter — prevent OOM
+  memory_limiter:
+    check_interval: 5s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+
+  # Probabilistic trace sampling — keep all P1 incidents, 10% others
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 50000
+    policies:
+      - name: p1-incidents
+        type: string_attribute
+        string_attribute:
+          key: incident.severity
+          values: [P1]
+      - name: errors-always
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: slow-spans
+        type: latency
+        latency:
+          threshold_ms: 200
+      - name: probabilistic-10pct
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 10
+
+exporters:
+  # Traces → Jaeger
+  otlp/jaeger:
+    endpoint: jaeger.tracing.svc.cluster.local:4317
+    tls:
+      insecure: true
+
+  # Metrics → Prometheus (remote write)
+  prometheusremotewrite:
+    endpoint: http://prometheus.monitoring.svc.cluster.local:9090/api/v1/write
+    tls:
+      insecure: true
+    resource_to_telemetry_conversion:
+      enabled: true
+
+  # Logs → Elasticsearch via OTLP
+  otlphttp/elasticsearch:
+    endpoint: http://elasticsearch.logging.svc.cluster.local:9200
+    tls:
+      insecure: true
+
+  # Debug (disable in production)
+  debug:
+    verbosity: normal
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  pprof:
+    endpoint: 0.0.0.0:1777
+  zpages:
+    endpoint: 0.0.0.0:55679
+
+service:
+  extensions: [health_check, pprof, zpages]
+  pipelines:
+
+    traces:
+      receivers:  [otlp]
+      processors: [memory_limiter, k8sattributes, resource, filter/drop_health, tail_sampling, batch]
+      exporters:  [otlp/jaeger]
+
+    metrics:
+      receivers:  [otlp, prometheus, hostmetrics]
+      processors: [memory_limiter, k8sattributes, resource, batch]
+      exporters:  [prometheusremotewrite]
+
+    logs:
+      receivers:  [otlp, k8s_events]
+      processors: [memory_limiter, k8sattributes, resource, batch]
+      exporters:  [otlphttp/elasticsearch]

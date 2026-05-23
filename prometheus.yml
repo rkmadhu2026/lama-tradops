@@ -1,0 +1,110 @@
+# ── prometheus.yml ─────────────────────────────────────────────────────────────
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'finspot-bare-metal'
+    env:     'production'
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+
+  # Prometheus self
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # FastAPI backend
+  - job_name: 'argustradops-api'
+    static_configs:
+      - targets: ['argustradops-api:8000']
+    metrics_path: '/metrics'
+
+  # Node Exporter — bare-metal hosts
+  - job_name: 'node'
+    static_configs:
+      - targets:
+          - 'node-exporter:9100'
+          - '10.1.0.10:9100'   # NODE-01
+          - '10.1.0.11:9100'   # NODE-02
+          - '10.1.0.12:9100'   # NODE-03
+          - '10.1.0.13:9100'   # NODE-04
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '10\.1\.0\.(\d+):.*'
+        target_label: instance
+        replacement: 'NODE-0${1}'
+
+  # Kubernetes pods (K8s service discovery)
+  - job_name: 'kubernetes-pods'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: ['finspot', 'monitoring']
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        action: keep
+        regex: true
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+        action: replace
+        target_label: __metrics_path__
+        regex: (.+)
+      - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        action: replace
+        regex: ([^:]+)(?::\d+)?;(\d+)
+        replacement: $1:$2
+        target_label: __address__
+      - action: labelmap
+        regex: __meta_kubernetes_pod_label_(.+)
+      - source_labels: [__meta_kubernetes_namespace]
+        action: replace
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        action: replace
+        target_label: pod
+
+  # OMS custom metrics (exposed by OMS engine at :8080/metrics)
+  - job_name: 'oms'
+    static_configs:
+      - targets: ['oms-engine.finspot.svc.cluster.local:8080']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'oms_.*'
+        action: keep
+
+  # RMS custom metrics
+  - job_name: 'rms'
+    static_configs:
+      - targets: ['rms-engine.finspot.svc.cluster.local:8080']
+
+  # FIX session exporter (custom exporter sidecar)
+  - job_name: 'fix-exporter'
+    static_configs:
+      - targets: ['fix-router.finspot.svc.cluster.local:9400']
+
+  # Market Data exporter
+  - job_name: 'marketdata-exporter'
+    static_configs:
+      - targets: ['market-feed.finspot.svc.cluster.local:9401']
+
+  # Redis
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter.monitoring.svc.cluster.local:9121']
+
+  # PostgreSQL
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter.monitoring.svc.cluster.local:9187']
+
+  # Elasticsearch
+  - job_name: 'elasticsearch'
+    static_configs:
+      - targets: ['elasticsearch-exporter.monitoring.svc.cluster.local:9114']

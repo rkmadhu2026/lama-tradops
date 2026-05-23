@@ -1,0 +1,241 @@
+groups:
+
+  # ── OMS ──────────────────────────────────────────────────────────────────────
+  - name: oms
+    rules:
+      - alert: OMSHighLatency
+        expr: histogram_quantile(0.95, rate(oms_request_duration_seconds_bucket[5m])) * 1000 > 5
+        for: 2m
+        labels:
+          severity: P2
+          module: OMS
+        annotations:
+          summary: "OMS p95 latency > 5ms ({{ $value | printf \"%.2f\" }}ms)"
+          runbook: "https://wiki.finspot.in/runbooks/oms-latency"
+
+      - alert: OMSQueueDepthHigh
+        expr: oms_queue_depth > 500
+        for: 1m
+        labels:
+          severity: P1
+          module: OMS
+        annotations:
+          summary: "OMS queue depth {{ $value }} — order build-up detected"
+
+      - alert: OMSOrdersDropped
+        expr: increase(oms_orders_dropped_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: P1
+          module: OMS
+        annotations:
+          summary: "OMS dropped {{ $value }} orders in last 5 min"
+
+  # ── RMS ──────────────────────────────────────────────────────────────────────
+  - name: rms
+    rules:
+      - alert: RMSMarginUtilisationHigh
+        expr: avg(rms_margin_utilisation_ratio) * 100 > 85
+        for: 1m
+        labels:
+          severity: P2
+          module: RMS
+        annotations:
+          summary: "RMS margin utilisation at {{ $value | printf \"%.1f\" }}% — approaching limit"
+
+      - alert: RMSRiskBreach
+        expr: increase(rms_risk_breach_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: P1
+          module: RMS
+        annotations:
+          summary: "RMS risk breach detected — {{ $value }} breaches in 5 min"
+
+  # ── FIX SESSIONS ─────────────────────────────────────────────────────────────
+  - name: fix
+    rules:
+      - alert: FIXSessionDown
+        expr: fix_session_connected == 0
+        for: 30s
+        labels:
+          severity: P1
+          module: FIX
+        annotations:
+          summary: "FIX session {{ $labels.session }} is DOWN"
+          runbook: "https://wiki.finspot.in/runbooks/fix-reconnect"
+
+      - alert: FIXHighLatency
+        expr: fix_session_latency_ms > 3
+        for: 2m
+        labels:
+          severity: P2
+          module: FIX
+        annotations:
+          summary: "FIX {{ $labels.session }} latency {{ $value | printf \"%.2f\" }}ms > 3ms threshold"
+
+      - alert: FIXHighRejectRate
+        expr: rate(fix_session_rejects_total[5m]) / rate(fix_session_orders_total[5m]) > 0.05
+        for: 1m
+        labels:
+          severity: P1
+          module: FIX
+        annotations:
+          summary: "FIX {{ $labels.session }} reject rate {{ $value | printf \"%.1f\" }}% > 5%"
+
+      - alert: FIXSeqGap
+        expr: fix_session_seq_gap > 0
+        for: 0m
+        labels:
+          severity: P2
+          module: FIX
+        annotations:
+          summary: "FIX {{ $labels.session }} sequence gap detected — {{ $value }} msgs"
+
+  # ── MARKET DATA ───────────────────────────────────────────────────────────────
+  - name: marketdata
+    rules:
+      - alert: MarketDataFeedDown
+        expr: marketdata_feed_connected == 0
+        for: 30s
+        labels:
+          severity: P1
+          module: MarketData
+        annotations:
+          summary: "Market data feed {{ $labels.feed }} is DOWN"
+          runbook: "https://wiki.finspot.in/runbooks/feed-failover"
+
+      - alert: MarketDataHighLag
+        expr: marketdata_feed_lag_ms > 50
+        for: 1m
+        labels:
+          severity: P2
+          module: MarketData
+        annotations:
+          summary: "{{ $labels.feed }} lag {{ $value | printf \"%.1f\" }}ms > 50ms threshold"
+
+      - alert: MarketDataPacketLoss
+        expr: rate(marketdata_packet_loss_total[5m]) > 0.001
+        for: 2m
+        labels:
+          severity: P2
+          module: MarketData
+        annotations:
+          summary: "Packet loss on {{ $labels.feed }}: {{ $value | printf \"%.4f\" }} pps"
+
+  # ── NSE LAMA ─────────────────────────────────────────────────────────────────
+  - name: lama
+    rules:
+      - alert: LAMALatencyBreach
+        expr: |
+          histogram_quantile(0.99, rate(http_request_duration_ms_bucket{path=~"/orders|/quotes|/positions|/rms/check|/fix/route"}[5m]))
+          > on(path) group_left() lama_threshold_ms
+        for: 1m
+        labels:
+          severity: P1
+          module: LAMA
+        annotations:
+          summary: "LAMA breach: {{ $labels.path }} p99 {{ $value | printf \"%.2f\" }}ms exceeds NSE threshold"
+
+  # ── EXCHANGE RTT ──────────────────────────────────────────────────────────────
+  - name: exchange
+    rules:
+      - alert: ExchangeRTTHigh
+        expr: avg(fix_session_rtt_ms) by (exchange) > 2
+        for: 2m
+        labels:
+          severity: P2
+          module: Exchange
+        annotations:
+          summary: "{{ $labels.exchange }} RTT {{ $value | printf \"%.2f\" }}ms > 2ms"
+
+  # ── INFRASTRUCTURE ────────────────────────────────────────────────────────────
+  - name: infra
+    rules:
+      - alert: NodeCPUHigh
+        expr: (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) by (instance)) * 100 > 85
+        for: 5m
+        labels:
+          severity: P2
+          module: Infra
+        annotations:
+          summary: "{{ $labels.instance }} CPU at {{ $value | printf \"%.1f\" }}%"
+
+      - alert: NodeMemoryHigh
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 5m
+        labels:
+          severity: P2
+          module: Infra
+        annotations:
+          summary: "{{ $labels.instance }} memory at {{ $value | printf \"%.1f\" }}%"
+
+      - alert: NodeDiskFilling
+        expr: (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 > 80
+        for: 10m
+        labels:
+          severity: P3
+          module: Infra
+        annotations:
+          summary: "{{ $labels.instance }} disk {{ $value | printf \"%.1f\" }}% full"
+
+      - alert: PodCrashLooping
+        expr: increase(kube_pod_container_status_restarts_total[15m]) > 3
+        for: 0m
+        labels:
+          severity: P2
+          module: K8s
+        annotations:
+          summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} CrashLooping ({{ $value }} restarts)"
+          runbook: "https://wiki.finspot.in/runbooks/pod-crashloop"
+
+      - alert: PodNotReady
+        expr: kube_pod_status_ready{condition="true"} == 0
+        for: 2m
+        labels:
+          severity: P3
+          module: K8s
+        annotations:
+          summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} not ready"
+
+  # ── SECURITY ─────────────────────────────────────────────────────────────────
+  - name: security
+    rules:
+      - alert: HighFailedLogins
+        expr: increase(security_failed_logins_total[5m]) > 20
+        for: 0m
+        labels:
+          severity: P2
+          module: Security
+        annotations:
+          summary: "{{ $value }} failed login attempts in 5 min from {{ $labels.source_ip }}"
+
+      - alert: ThreatScoreHigh
+        expr: argustradops_threat_score > 70
+        for: 1m
+        labels:
+          severity: P1
+          module: Security
+        annotations:
+          summary: "Threat score elevated: {{ $value }}/100"
+
+  # ── DR / BCP ─────────────────────────────────────────────────────────────────
+  - name: drbcp
+    rules:
+      - alert: ReplicationLagHigh
+        expr: db_replication_lag_seconds > 30
+        for: 2m
+        labels:
+          severity: P2
+          module: DRBCP
+        annotations:
+          summary: "DB replication lag {{ $value | printf \"%.1f\" }}s — DR RPO at risk"
+
+      - alert: DRSiteUnreachable
+        expr: probe_success{job="dr-site-probe"} == 0
+        for: 1m
+        labels:
+          severity: P1
+          module: DRBCP
+        annotations:
+          summary: "DR site (Chennai) is unreachable"

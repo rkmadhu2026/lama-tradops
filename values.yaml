@@ -1,0 +1,209 @@
+# ── ArgusTradOps Helm Values ──────────────────────────────────────────────────
+# Override per environment:
+#   helm upgrade --install argustradops ./helm/argustradops \
+#     -f values-prod.yaml \
+#     --namespace finspot --create-namespace
+
+global:
+  imageRegistry: registry.finspot.in
+  imagePullSecrets: []
+  storageClass: "local-path"
+
+# ── API Backend ───────────────────────────────────────────────────────────────
+api:
+  enabled: true
+  image:
+    repository: registry.finspot.in/argustradops/api
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 512Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  service:
+    type: ClusterIP
+    port: 8000
+  env:
+    K8S_INCLUSTER: "true"
+    CACHE_TTL_LIVE: "3"
+    CACHE_TTL_SHORT: "15"
+    CACHE_TTL_MED: "60"
+    CACHE_TTL_LONG: "300"
+  # External service URLs — override per environment
+  prometheus:
+    url: "http://prometheus.monitoring.svc.cluster.local:9090"
+  elasticsearch:
+    url: "http://elasticsearch.logging.svc.cluster.local:9200"
+  jaeger:
+    url: "http://jaeger.tracing.svc.cluster.local:16686"
+  st2:
+    url: "http://stackstorm.automation.svc.cluster.local"
+  awx:
+    url: "http://awx.automation.svc.cluster.local"
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8000"
+    prometheus.io/path: "/metrics"
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/component: api
+
+# ── Frontend ──────────────────────────────────────────────────────────────────
+frontend:
+  enabled: true
+  image:
+    repository: registry.finspot.in/argustradops/frontend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  service:
+    type: ClusterIP
+    port: 80
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+
+# ── Ingress ───────────────────────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    # cert-manager
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  hosts:
+    - host: argustradops.finspot.in
+      paths:
+        - path: /api
+          pathType: Prefix
+          backend: api
+        - path: /ws
+          pathType: Prefix
+          backend: api
+        - path: /
+          pathType: Prefix
+          backend: frontend
+  tls:
+    - secretName: argustradops-tls
+      hosts:
+        - argustradops.finspot.in
+
+# ── Redis (Bitnami sub-chart) ─────────────────────────────────────────────────
+redis:
+  enabled: true
+  architecture: standalone
+  auth:
+    enabled: true
+    existingSecret: argustradops-secrets
+    existingSecretPasswordKey: redis-password
+  master:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    persistence:
+      enabled: true
+      size: 5Gi
+      storageClass: "local-path"
+
+# ── PostgreSQL (Bitnami sub-chart) ────────────────────────────────────────────
+postgresql:
+  enabled: true
+  auth:
+    database: argustradops
+    username: argus
+    existingSecret: argustradops-secrets
+    secretKeys:
+      adminPasswordKey: postgres-admin-password
+      userPasswordKey: postgres-password
+  primary:
+    resources:
+      requests:
+        cpu: 500m
+        memory: 512Mi
+      limits:
+        cpu: 2000m
+        memory: 2Gi
+    persistence:
+      enabled: true
+      size: 50Gi
+      storageClass: "local-path"
+    initdb:
+      scriptsConfigMap: argustradops-postgres-init
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+
+# ── Service Account & RBAC ────────────────────────────────────────────────────
+serviceAccount:
+  create: true
+  name: argustradops
+  annotations: {}
+
+rbac:
+  create: true   # ClusterRole for K8s API access (pods, nodes)
+
+# ── Secrets (manage externally — see k8s/secrets.yaml) ───────────────────────
+secrets:
+  # All sensitive values should be in a Kubernetes Secret named argustradops-secrets
+  # Created via: kubectl create secret generic argustradops-secrets --from-env-file=.env
+  externalSecretName: argustradops-secrets
+
+# ── Network Policy ────────────────────────────────────────────────────────────
+networkPolicy:
+  enabled: true
+
+# ── Pod Security ──────────────────────────────────────────────────────────────
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# ── Monitoring ────────────────────────────────────────────────────────────────
+serviceMonitor:
+  enabled: true
+  namespace: monitoring
+  interval: 15s
+
+# ── Node Affinity ─────────────────────────────────────────────────────────────
+nodeSelector: {}
+tolerations: []
+affinity: {}
